@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "gmail-sync": {
+      "command": "/home/brainerhub/Documents/tools/venv/bin/python",
+      "args": ["-m", "mcp_server"],
+      "cwd": "/home/brainerhub/Documents/tools",
+      "env": {
+        "GMAIL_API_URL": "http://localhost:8000",
+        "GMAIL_JWT_TOKEN": ""
+      }
+    }
+  }
+}

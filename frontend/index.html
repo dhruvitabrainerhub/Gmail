@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gmail Sync Tool</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+    <div id="app" class="gmail-layout">
+        <!-- Login View (shown first until Google login succeeds) -->
+        <div id="login-view" class="view active-view">
+            <div class="login-container">
+                <div class="login-box">
+                    <img src="https://upload.wikimedia.org/wikipedia/commons/7/7e/Gmail_icon_%282020%29.svg" alt="Gmail Logo" class="login-logo">
+                    <h1>Gmail Sync Tool</h1>
+                    <p>Register or sign in, then connect your Gmail account</p>
+                    <div class="auth-tabs">
+                        <button type="button" id="tab-login" class="auth-tab active">Sign in</button>
+                        <button type="button" id="tab-register" class="auth-tab">Register</button>
+                    </div>
+                    <form id="login-form" class="auth-form">
+                        <input type="email" id="login-email" placeholder="Email" required autocomplete="username">
+                        <input type="password" id="login-password" placeholder="Password" required autocomplete="current-password">
+                        <button type="submit" class="btn btn-primary btn-large">Sign in</button>
+                    </form>
+                    <form id="register-form" class="auth-form hidden">
+                        <input type="text" id="register-username" placeholder="Username (optional)" autocomplete="nickname">
+                        <input type="email" id="register-email" placeholder="Email" required autocomplete="email">
+                        <input type="password" id="register-password" placeholder="Password (min 6 chars)" required minlength="6" autocomplete="new-password">
+                        <button type="submit" class="btn btn-primary btn-large">Create account</button>
+                    </form>
+                    <p id="auth-error" class="auth-error hidden"></p>
+                    <p class="login-note">Passwords are stored hashed. After sign-in you will connect Gmail with OAuth tokens.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Gmail connect (required before inbox if not linked) -->
+        <div id="gmail-connect-view" class="view hidden">
+            <div class="login-container">
+                <div class="login-box login-box-wide">
+                    <img src="https://upload.wikimedia.org/wikipedia/commons/7/7e/Gmail_icon_%282020%29.svg" alt="Gmail Logo" class="login-logo">
+                    <h1>Connect Gmail</h1>
+                    <p>Paste your Google <code>access_token</code> and <code>refresh_token</code> to link your real Gmail account.</p>
+                    <form id="gmail-connect-form" class="auth-form">
+                        <input type="text" id="gmail-access-token" placeholder="access_token" required autocomplete="off">
+                        <input type="text" id="gmail-refresh-token" placeholder="refresh_token (recommended)" autocomplete="off">
+                        <input type="email" id="gmail-email-optional" placeholder="Gmail address (optional)" autocomplete="email">
+                        <button type="submit" class="btn btn-primary btn-large">Connect Gmail</button>
+                    </form>
+                    <p id="gmail-connect-error" class="auth-error hidden"></p>
+                    <details class="oauth-help">
+                        <summary>How to get tokens (OAuth Playground)</summary>
+                        <ol>
+                            <li>Open <a href="https://developers.google.com/oauthplayground" target="_blank" rel="noopener">Google OAuth 2.0 Playground</a></li>
+                            <li>Click the gear icon → check <strong>Use your own OAuth credentials</strong></li>
+                            <li>Enter your Google Client ID and Client Secret from Cloud Console</li>
+                            <li>In Step 1, add scopes: <code>gmail.readonly</code>, <code>gmail.modify</code>, <code>gmail.send</code>, and user email scopes</li>
+                            <li>Authorize APIs → Exchange authorization code for tokens</li>
+                            <li>Copy <strong>Access token</strong> and <strong>Refresh token</strong> into the fields above</li>
+                        </ol>
+                    </details>
+                    <button type="button" id="gmail-connect-logout" class="btn btn-text">Sign out</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main View (Gmail Clone) -->
+        <div id="main-view" class="view hidden">
+            <!-- Top Header -->
+            <header class="gmail-header">
+                <div class="header-left">
+                    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">
+                        <svg focusable="false" viewBox="0 0 24 24"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"></path></svg>
+                    </button>
+                    <div class="logo">
+                        <img src="https://ssl.gstatic.com/ui/v1/icons/mail/rfr/logo_gmail_lockup_default_1x_r5.png" alt="Gmail">
+                    </div>
+                </div>
+                <div class="header-middle">
+                    <div class="search-bar">
+                        <button class="icon-btn search-icon">
+                            <svg focusable="false" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"></path></svg>
+                        </button>
+                        <input type="text" id="search-filter" placeholder="Search mail">
+                        <button class="icon-btn filter-icon">
+                            <svg focusable="false" viewBox="0 0 24 24"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"></path></svg>
+                        </button>
+                    </div>
+                </div>
+                <div class="header-right">
+                    <button id="sync-btn" class="icon-btn" title="Sync Emails">
+                        <svg focusable="false" viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46A7.93 7.93 0 0 0 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74A7.93 7.93 0 0 0 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"></path></svg>
+                    </button>
+                    <span id="sync-status" class="status-badge" style="display:none;"></span>
+                    <div class="profile-menu">
+                        <div class="avatar" id="user-email-avatar">D</div>
+                        <div class="dropdown hidden" id="profile-dropdown">
+                            <div class="dropdown-header">
+                                <span id="user-email" class="user-email"></span>
+                            </div>
+                            <button id="logout-btn" class="dropdown-item">Sign out</button>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <div class="gmail-body" id="gmail-body">
+                <!-- Sidebar Navigation -->
+                <nav class="gmail-sidebar">
+                    <button class="compose-btn" id="compose-btn">
+                        <svg focusable="false" viewBox="0 0 36 36"><path fill="#34A853" d="M16 16v14h4V20z"></path><path fill="#4285F4" d="M30 16H20l-4 4h14z"></path><path fill="#FBBC05" d="M6 16v4h10l4-4z"></path><path fill="#EA4335" d="M20 16V6h-4v14z"></path><path fill="none" d="M0 0h36v36H0z"></path></svg>
+                        Compose
+                    </button>
+
+                    <ul class="nav-links">
+                        <li class="nav-item active" data-folder="inbox">
+                            <svg class="nav-icon" focusable="false" viewBox="0 0 24 24"><path d="M19 3H4.99c-1.11 0-1.98.89-1.98 2L3 19c0 1.1.88 2 1.99 2H19c1.1 0 2-.9 2-2V5c0-1.11-.9-2-2-2zm0 12h-4c0 1.66-1.35 3-3 3s-3-1.34-3-3H4.99V5H19v10z"></path></svg>
+                            <span class="nav-text">Inbox</span>
+                            <span class="nav-count" id="count-inbox"></span>
+                        </li>
+                        <li class="nav-item" data-folder="starred">
+                            <svg class="nav-icon" focusable="false" viewBox="0 0 24 24"><path d="M22 9.24l-7.19-.62L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27 18.18 21l-1.63-7.03L22 9.24zM12 15.4l-3.76 2.27 1-4.28-3.32-2.88 4.38-.38L12 6.1l1.71 4.04 4.38.38-3.32 2.88 1 4.28L12 15.4z"></path></svg>
+                            <span class="nav-text">Starred</span>
+                            <span class="nav-count" id="count-starred"></span>
+                        </li>
+                        <li class="nav-item" data-folder="sent">
+                            <svg class="nav-icon" focusable="false" viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"></path></svg>
+                            <span class="nav-text">Sent</span>
+                            <span class="nav-count" id="count-sent"></span>
+                        </li>
+                        <li class="nav-item" data-folder="drafts">
+                            <svg class="nav-icon" focusable="false" viewBox="0 0 24 24"><path d="M6 2c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6H6zm7 7V3.5L18.5 9H13z"></path></svg>
+                            <span class="nav-text">Drafts</span>
+                            <span class="nav-count" id="count-drafts"></span>
+                        </li>
+                        <li class="nav-item" data-folder="spam">
+                            <svg class="nav-icon" focusable="false" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"></path></svg>
+                            <span class="nav-text">Spam</span>
+                            <span class="nav-count" id="count-spam"></span>
+                        </li>
+                        <li class="nav-item" data-folder="trash">
+                            <svg class="nav-icon" focusable="false" viewBox="0 0 24 24"><path d="M15 4V3H9v1H4v2h1v13c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V6h1V4h-5zm2 15H7V6h10v13z"></path></svg>
+                            <span class="nav-text">Trash</span>
+                            <span class="nav-count" id="count-trash"></span>
+                        </li>
+                    </ul>
+
+                    <div class="labels-section">
+                        <div class="labels-header">
+                            <span>Labels</span>
+                            <svg class="nav-icon" focusable="false" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"></path></svg>
+                        </div>
+                    </div>
+                </nav>
+
+                <!-- Main Email List Area -->
+                <main class="gmail-content">
+                    <!-- Top Toolbar -->
+                    <div class="content-toolbar">
+                        <div class="toolbar-left">
+                            <div class="checkbox-wrapper">
+                                <input type="checkbox" id="select-all">
+                                <svg class="arrow-down" focusable="false" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z"></path></svg>
+                            </div>
+                            <button class="icon-btn" onclick="handleSync()" title="Refresh">
+                                <svg focusable="false" viewBox="0 0 24 24"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"></path></svg>
+                            </button>
+                            <button class="icon-btn" title="More">
+                                <svg focusable="false" viewBox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"></path></svg>
+                            </button>
+                        </div>
+                        <div class="toolbar-right">
+                            <span id="page-info" class="page-info">0 of 0</span>
+                        </div>
+                    </div>
+
+                    <!-- Email List -->
+                    <div id="loading" class="loading hidden">
+                        <div class="spinner"></div>
+                        <p>Loading emails...</p>
+                    </div>
+                    
+                    <div class="email-list-container" id="email-list-container">
+                        <div id="email-list" class="email-list">
+                            <!-- Emails go here -->
+                        </div>
+                        <div id="scroll-loader" class="scroll-loader hidden">
+                            <div class="spinner spinner-sm"></div>
+                            <span>Loading more...</span>
+                        </div>
+                    </div>
+                </main>
+            </div>
+        </div>
+
+        <!-- Compose Modal -->
+        <div id="compose-modal" class="modal hidden">
+            <div class="modal-overlay compose-overlay"></div>
+            <div class="compose-content">
+                <div class="compose-header">
+                    <span>New Message</span>
+                    <button class="icon-btn compose-close" aria-label="Close">
+                        <svg focusable="false" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg>
+                    </button>
+                </div>
+                <form id="compose-form" class="compose-form">
+                    <input type="email" id="compose-to" placeholder="To" required>
+                    <input type="text" id="compose-subject" placeholder="Subject" required>
+                    <textarea id="compose-body" placeholder="Write your message..." rows="12" required></textarea>
+                    <div class="compose-actions">
+                        <button type="submit" class="btn btn-primary">Send</button>
+                        <button type="button" class="btn compose-close">Discard</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Email Detail Modal -->
+        <div id="email-modal" class="modal hidden">
+            <div class="modal-overlay"></div>
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button class="icon-btn modal-close">
+                        <svg focusable="false" viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"></path></svg>
+                    </button>
+                    <div class="modal-actions">
+                        <button class="icon-btn"><svg focusable="false" viewBox="0 0 24 24"><path d="M20.54 5.23l-1.39-1.68C18.88 3.21 18.47 3 18 3H6c-.47 0-.88.21-1.16.55L3.46 5.23C3.17 5.57 3 6.02 3 6.5V19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6.5c0-.48-.17-.93-.46-1.27zM12 17.5L6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12.14l.81 1H5.12z"></path></svg></button>
+                        <button class="icon-btn"><svg focusable="false" viewBox="0 0 24 24"><path d="M15 4V3H9v1H4v2h1v13c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V6h1V4h-5zm2 15H7V6h10v13zM9 8h2v9H9zm4 0h2v9h-2z"></path></svg></button>
+                    </div>
+                </div>
+                <div id="email-detail" class="email-detail"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/script.js"></script>
+</body>
+</html>
